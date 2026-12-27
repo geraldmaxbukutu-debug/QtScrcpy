@@ -257,6 +257,11 @@ void VideoForm::updateRender(int width, int height, uint8_t* dataY, uint8_t* dat
     m_videoWidget->updateTextures(dataY, dataU, dataV, linesizeY, linesizeU, linesizeV);
 }
 
+void VideoForm::setHoldComboEnabled(bool enabled)
+{
+    m_holdComboEnabled = enabled;
+}
+
 void VideoForm::setSerial(const QString &serial)
 {
     m_serial = serial;
