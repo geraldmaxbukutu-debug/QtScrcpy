@@ -1,6 +1,11 @@
 // #include <QDesktopWidget>
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QFocusEvent>
 #include <QLabel>
 #include <QMessageBox>
 #include <QMimeData>
@@ -33,7 +38,18 @@
 VideoForm::VideoForm(bool framelessWindow, bool skin, bool showToolbar, int decodeMode, QWidget *parent) : QWidget(parent), ui(new Ui::videoForm), m_skin(skin), m_decodeMode(decodeMode)
 {
     ui->setupUi(this);
-    m_holdMoveDelay.setSingleShot(true);\n    m_holdMoveDelay.setInterval(350);\n    connect(&m_holdMoveDelay, &QTimer::timeout, this, [this]() {\n        if (!m_holdComboActive) return;\n        auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);\n        if (!device) return;\n        QWidget *vw = videoWidget();\n        QKeyEvent moveDown(QEvent::KeyPress, Qt::Key_W, Qt::NoModifier);\n        device->keyEvent(&moveDown, m_frameSize, vw ? vw->size() : m_frameSize);\n        m_holdMoveStarted = true;\n    });\n    m_flexResizeTimer.setSingleShot(true);
+    m_holdMoveDelay.setSingleShot(true);
+    m_holdMoveDelay.setInterval(350);
+    connect(&m_holdMoveDelay, &QTimer::timeout, this, [this]() {
+        if (!m_holdComboActive) return;
+        auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+        if (!device) return;
+        QWidget *vw = videoWidget();
+        QKeyEvent moveDown(QEvent::KeyPress, Qt::Key_W, Qt::NoModifier);
+        device->keyEvent(&moveDown, m_frameSize, vw ? vw->size() : m_frameSize);
+        m_holdMoveStarted = true;
+    });
+    m_flexResizeTimer.setSingleShot(true);
     m_flexResizeTimer.setInterval(300);
     connect(&m_flexResizeTimer, &QTimer::timeout, this, [this]() {
         auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
@@ -244,6 +260,20 @@ void VideoForm::updateRender(int width, int height, uint8_t* dataY, uint8_t* dat
 void VideoForm::setSerial(const QString &serial)
 {
     m_serial = serial;
+    m_holdComboEnabled = false;
+    QFile mapFile(Config::getInstance().getConfigDirectory() + "/keymaps/FreeFireVisual.json");
+    if (mapFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(mapFile.readAll());
+        const QJsonArray nodes = doc.object().value("keyMapNodes").toArray();
+        for (const QJsonValue &value : nodes) {
+            const QJsonObject node = value.toObject();
+            if (node.value("type").toString() == "KMT_CLICK_MULTI" &&
+                node.value("key").toString() == "Key_T") {
+                m_holdComboEnabled = true;
+                break;
+            }
+        }
+    }
     auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
     m_flexDisplay = device && device->isFlexDisplay();
     if (m_flexDisplay) {
@@ -930,7 +960,7 @@ void VideoForm::keyPressEvent(QKeyEvent *event)
 {
     auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
     if (!device) return;
-    if (event->key() == Qt::Key_T) {
+    if (event->key() == Qt::Key_T && m_holdComboEnabled && device->isCurrentCustomKeymap()) {
         if (!event->isAutoRepeat() && !m_holdComboActive) {
             m_holdComboActive = true;
             m_holdMoveStarted = false;
@@ -948,7 +978,7 @@ void VideoForm::keyPressEvent(QKeyEvent *event)
 
 void VideoForm::keyReleaseEvent(QKeyEvent *event)
 {
-    if (event->key() == Qt::Key_T) {
+    if (event->key() == Qt::Key_T && m_holdComboActive) {
         stopHoldCombo();
         return;
     }
@@ -1046,6 +1076,7 @@ void VideoForm::resizeEvent(QResizeEvent *event)
 
 void VideoForm::closeEvent(QCloseEvent *event)
 {
+    stopHoldCombo();
     Q_UNUSED(event)
     auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
     if (!device) {
