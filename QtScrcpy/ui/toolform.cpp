@@ -2,6 +2,8 @@
 #include <QHideEvent>
 #include <QMouseEvent>
 #include <QShowEvent>
+#include <QMessageBox>
+#include <QSaveFile>
 
 #include "iconhelper.h"
 #include "keymapeditordialog.h"
@@ -333,15 +335,35 @@ void ToolForm::on_keymapBtn_clicked()
     auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
     if (!device) return;
     KeyMapEditorDialog editor(this);
+    const QString directory = Config::getInstance().getConfigDirectory() + "/keymaps";
+    const QString mapPath = directory + "/FreeFireVisual.json";
+    QFile existingMap(mapPath);
+    if (existingMap.exists()) {
+        if (!existingMap.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            QMessageBox::warning(this, tr("Keymap"), tr("The saved Free Fire mapping could not be read."));
+            return;
+        }
+        editor.loadScript(QString::fromUtf8(existingMap.readAll()));
+        existingMap.close();
+    }
     if (editor.exec() != QDialog::Accepted) return;
     const QString script = editor.generatedScript();
     if (script.isEmpty()) return;
-    const QString directory = Config::getInstance().getConfigDirectory() + "/keymaps";
-    if (!QDir().mkpath(directory)) return;
-    QFile mapFile(directory + "/FreeFireVisual.json");
-    if (!mapFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return;
-    mapFile.write(script.toUtf8());
-    mapFile.close();
+    if (!QDir().mkpath(directory)) {
+        QMessageBox::critical(this, tr("Keymap"), tr("Could not create the keymaps directory."));
+        return;
+    }
+    QSaveFile mapFile(mapPath);
+    if (!mapFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::critical(this, tr("Keymap"), tr("Could not open the mapping file for saving."));
+        return;
+    }
+    const QByteArray bytes = script.toUtf8();
+    if (mapFile.write(bytes) != bytes.size() || !mapFile.commit()) {
+        mapFile.cancelWriting();
+        QMessageBox::critical(this, tr("Keymap"), tr("The mapping could not be saved completely. The previous saved mapping has been preserved."));
+        return;
+    }
     device->updateScript(script);
     if (auto *videoForm = dynamic_cast<VideoForm *>(parent())) {
         videoForm->setHoldComboEnabled(true);
