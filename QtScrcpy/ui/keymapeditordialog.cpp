@@ -44,6 +44,8 @@ QString qtKeyName(const QString &text)
 {
     QString value = text.trimmed();
     if (value.isEmpty()) return QString();
+    // Imported QtScrcpy scripts already store enum names such as Key_A.
+    if (value.startsWith("Key_")) return value;
     if (value.size() == 1 && value.at(0).isLetterOrNumber())
         return QString("Key_%1").arg(value.toUpper());
     if (value.compare("Space", Qt::CaseInsensitive) == 0) return "Key_Space";
@@ -447,6 +449,19 @@ QJsonObject KeyMapEditorDialog::buildScript() const
 
 void KeyMapEditorDialog::saveAndClose()
 {
+    for (QGraphicsItem *graphicsItem : m_scene->items()) {
+        if (graphicsItem->parentItem()) continue;
+        const QString kind = graphicsItem->data(KindRole).toString();
+        if (kind.isEmpty() || kind == "background") continue;
+        const QPointF normalized(graphicsItem->pos().x() / CanvasWidth,
+                                 graphicsItem->pos().y() / CanvasHeight);
+        if (normalized.x() < 0.0 || normalized.x() > 1.0 ||
+            normalized.y() < 0.0 || normalized.y() > 1.0) {
+            QMessageBox::warning(this, tr("Control outside screen"),
+                                 tr("The %1 control is outside the phone screen. Move it inside the HUD area before saving.").arg(kind));
+            return;
+        }
+    }
     QSet<QString> assignedKeys;
     assignedKeys.insert("Key_T");
     for (QGraphicsItem *graphicsItem : m_scene->items()) {
