@@ -17,6 +17,12 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QKeySequence>
+#include <QLineEdit>
+#include <QPainter>
+#include <QFont>
+#include <QColor>
+#include <QBrush>
+#include <QPen>
 #include <QFileInfo>
 
 namespace {
