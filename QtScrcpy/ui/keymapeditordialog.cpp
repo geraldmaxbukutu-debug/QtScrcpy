@@ -64,7 +64,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     m_view->setBackgroundBrush(QColor("#17212b"));
 
     auto *root = new QVBoxLayout(this);
-    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Double-click a control to change its key. Add a screenshot as a background if you want precise placement. Select a control and use Change selected key to rebind it."), this);
+    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Move the EMOTE and RELOAD markers onto those HUD buttons. Hold T to trigger emote, then reload, then forward movement; release T to stop moving. Load a HUD screenshot for precise placement."), this);
     hint->setWordWrap(true);
     root->addWidget(hint);
     root->addWidget(m_view, 1);
@@ -145,6 +145,14 @@ void KeyMapEditorDialog::addJoystick()
 
 void KeyMapEditorDialog::addHoldCombo()
 {
+    const auto items = m_scene->items();
+    for (QGraphicsItem *item : items) {
+        const QString kind = item->data(KindRole).toString();
+        if (kind == "macro-emote" || kind == "macro-reload") {
+            m_scene->removeItem(item);
+            delete item;
+        }
+    }
     addNode("macro-emote", "EMOTE", QPointF(0.61, 0.58));
     addNode("macro-reload", "RELOAD", QPointF(0.85, 0.77));
 }
