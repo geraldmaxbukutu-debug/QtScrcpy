@@ -82,13 +82,13 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     auto *aimBox = new QGroupBox(tr("Headshot / camera precision"), this);
     auto *aimLayout = new QFormLayout(aimBox);
     m_aimSpeedX = new QDoubleSpinBox(aimBox);
-    m_aimSpeedX->setRange(0.001, 8.0);
+    m_aimSpeedX->setRange(0.001, 100.0);
     m_aimSpeedX->setSingleStep(0.05);
     m_aimSpeedX->setDecimals(3);
     m_aimSpeedX->setValue(2.2);
     m_aimSpeedX->setSuffix(tr(" ×"));
     m_aimSpeedY = new QDoubleSpinBox(aimBox);
-    m_aimSpeedY->setRange(0.001, 8.0);
+    m_aimSpeedY->setRange(0.001, 100.0);
     m_aimSpeedY->setSingleStep(0.05);
     m_aimSpeedY->setDecimals(3);
     m_aimSpeedY->setValue(1.15);
@@ -311,7 +311,8 @@ bool KeyMapEditorDialog::loadScript(const QString &script)
         const QString key = node.value("key").toString();
         if (type == "KMT_CLICK" && node.value("pos").isObject()) {
             const QJsonObject pos = node.value("pos").toObject();
-            addNode("tap", key, QPointF(pos.value("x").toDouble(), pos.value("y").toDouble()));
+            auto *tap = addNode("tap", key, QPointF(pos.value("x").toDouble(), pos.value("y").toDouble()));
+            tap->setData(Qt::UserRole + 7, node.value("switchMap").toBool(false));
         } else if (type == "KMT_DRAG" && node.value("startPos").isObject() && node.value("endPos").isObject()) {
             const QJsonObject startPos = node.value("startPos").toObject();
             const QJsonObject endPos = node.value("endPos").toObject();
@@ -411,7 +412,7 @@ QJsonObject KeyMapEditorDialog::buildScript() const
             const QString key = qtKeyName(item->data(KeyRole).toString());
             if (key.isEmpty()) continue;
             nodes.append(QJsonObject{{"comment", "Visual tap mapping"}, {"type", "KMT_CLICK"}, {"key", key},
-                                     {"pos", QJsonObject{{"x", p.x()}, {"y", p.y()} }}, {"switchMap", false}});
+                                     {"pos", QJsonObject{{"x", p.x()}, {"y", p.y()} }}, {"switchMap", item->data(Qt::UserRole + 7).toBool(false)}});
         } else if (kind == "drag-start") {
             const int nodeId = item->data(NodeIdRole).toInt();
             dragStarts.insert(nodeId, p);
