@@ -28,7 +28,7 @@
 
 namespace {
 const qreal CanvasWidth = 1000.0;
-const qreal CanvasHeight = 562.5;
+const qreal CanvasHeight = 462.0;
 const int KindRole = Qt::UserRole + 1;
 const int KeyRole = Qt::UserRole + 2;
 
@@ -58,7 +58,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     m_scene->setSceneRect(0, 0, CanvasWidth, CanvasHeight);
     m_scene->setBackgroundBrush(QColor("#17212b"));
     m_view = new QGraphicsView(m_scene, this);
-    m_view->setMinimumSize(900, 506);
+    m_view->setMinimumSize(900, 416);
     m_view->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
     m_view->setDragMode(QGraphicsView::RubberBandDrag);
     m_view->setBackgroundBrush(QColor("#17212b"));
