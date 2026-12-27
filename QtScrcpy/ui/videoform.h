@@ -66,7 +66,10 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
-    void keyReleaseEvent(QKeyEvent *event) override;\n    void focusOutEvent(QFocusEvent *event) override;\n    void stopHoldCombo();\n    void focusOutEvent(QFocusEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
+    void stopHoldCombo();
+    void focusOutEvent(QFocusEvent *event) override;
 
     void paintEvent(QPaintEvent *) override;
     void showEvent(QShowEvent *event) override;
@@ -106,7 +109,11 @@ private:
     int m_decodeMode = 0;
     bool m_metalFirstFrame = true;  // Metal 首次帧标记
     bool m_flexDisplay = false;
-    bool m_preventAutoResize = false;\n    bool m_holdComboActive = false;\n    bool m_holdMoveStarted = false;\n    QTimer m_holdMoveDelay;
+    bool m_preventAutoResize = false;
+    bool m_holdComboEnabled = false;
+    bool m_holdComboActive = false;
+    bool m_holdMoveStarted = false;
+    QTimer m_holdMoveDelay;
     QTimer m_flexResizeTimer;
     QSize m_pendingDisplaySize;
 
