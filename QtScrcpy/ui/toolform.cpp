@@ -4,6 +4,10 @@
 #include <QShowEvent>
 
 #include "iconhelper.h"
+#include "keymapeditordialog.h"
+#include "config.h"
+#include <QDir>
+#include <QFile>
 #include "toolform.h"
 #include "ui_toolform.h"
 #include "videoform.h"
@@ -29,6 +33,13 @@ void ToolForm::setSerial(const QString &serial)
 {
     m_serial = serial;
     updateCameraMode();
+    const QString savedMap = Config::getInstance().getConfigDirectory() + "/keymaps/FreeFireVisual.json";
+    QFile mapFile(savedMap);
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (device && mapFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        device->updateScript(QString::fromUtf8(mapFile.readAll()));
+        mapFile.close();
+    }
 }
 
 bool ToolForm::isHost()
@@ -56,6 +67,7 @@ void ToolForm::updateCameraMode()
     ui->homeBtn->setVisible(!camera);
     ui->returnBtn->setVisible(!camera);
     ui->clipboardBtn->setVisible(!camera);
+    ui->keymapBtn->setVisible(!camera);
     ui->cameraTorchBtn->setVisible(camera);
     ui->cameraZoomOutBtn->setVisible(camera);
     ui->cameraZoomInBtn->setVisible(camera);
@@ -81,6 +93,7 @@ void ToolForm::initStyle()
     IconHelper::Instance()->SetIcon(ui->touchBtn, QChar(0xf111), 15);
     IconHelper::Instance()->SetIcon(ui->groupControlBtn, QChar(0xf0c0), 15);
     IconHelper::Instance()->SetIcon(ui->clipboardBtn, QChar(0xf0c5), 15);
+    IconHelper::Instance()->SetIcon(ui->keymapBtn, QChar(0xf11b), 15);
     IconHelper::Instance()->SetIcon(ui->cameraTorchBtn, QChar(0xf0eb), 15);
     IconHelper::Instance()->SetIcon(ui->cameraZoomOutBtn, QChar(0xf010), 15);
     IconHelper::Instance()->SetIcon(ui->cameraZoomInBtn, QChar(0xf00e), 15);
@@ -314,4 +327,20 @@ void ToolForm::on_clipboardBtn_clicked()
         return;
     }
     device->requestDeviceClipboard();
+}
+void ToolForm::on_keymapBtn_clicked()
+{
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (!device) return;
+    KeyMapEditorDialog editor(this);
+    if (editor.exec() != QDialog::Accepted) return;
+    const QString script = editor.generatedScript();
+    if (script.isEmpty()) return;
+    const QString directory = Config::getInstance().getConfigDirectory() + "/keymaps";
+    if (!QDir().mkpath(directory)) return;
+    QFile mapFile(directory + "/FreeFireVisual.json");
+    if (!mapFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return;
+    mapFile.write(script.toUtf8());
+    mapFile.close();
+    device->updateScript(script);
 }
