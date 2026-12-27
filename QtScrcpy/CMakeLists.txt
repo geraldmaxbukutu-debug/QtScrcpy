@@ -175,6 +175,8 @@ source_group(audio FILES ${QC_AUDIO_SOURCES})
 set(QC_UI_SOURCES
     ui/toolform.h
     ui/toolform.cpp
+    ui/keymapeditordialog.h
+    ui/keymapeditordialog.cpp
     ui/toolform.ui
     ui/videoform.h
     ui/videoform.cpp
