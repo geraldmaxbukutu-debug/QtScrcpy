@@ -71,10 +71,17 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           ci/mac/publish_for_mac.sh ../build ${{ matrix.build-arch }}
-          ci/mac/package_for_mac.sh
-          PACKAGE_NAME="${{ env.target-name }}-${{ env.platform-des }}-${{ matrix.build-arch }}-Qt${{ matrix.qt-ver }}-${VERSION}"
-          mv ci/build/QtScrcpy.app "ci/build/${PACKAGE_NAME}.app"
-          mv ci/build/QtScrcpy.dmg "ci/build/${PACKAGE_NAME}.dmg"
+          PACKAGE_NAME="QtScrcpy-mac-${{ matrix.build-arch }}-Qt${{ matrix.qt-ver }}-${VERSION}"
+          STAGING_DIR="$RUNNER_TEMP/QtScrcpy-dmg"
+          rm -rf "$STAGING_DIR"
+          mkdir -p "$STAGING_DIR"
+          ditto ci/build/QtScrcpy.app "$STAGING_DIR/QtScrcpy.app"
+          ln -s /Applications "$STAGING_DIR/Applications"
+          if [ -f ci/mac/package/README_MACOS.md ]; then
+            cp ci/mac/package/README_MACOS.md "$STAGING_DIR/README_MACOS.md"
+          fi
+          hdiutil create -volname "QtScrcpy" -srcfolder "$STAGING_DIR" -ov -format UDZO "ci/build/${PACKAGE_NAME}.dmg"
+          test -s "ci/build/${PACKAGE_NAME}.dmg"
           echo "package-name=${PACKAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload installable DMG
