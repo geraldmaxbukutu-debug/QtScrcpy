@@ -143,7 +143,13 @@ void KeyMapEditorDialog::addJoystick()
     addNode("joystick", "WASD", QPointF(0.13, 0.16));
 }
 
-void KeyMapEditorDialog::addHoldCombo()\n{\n    addNode("macro-emote", "EMOTE", QPointF(0.61, 0.58));\n    addNode("macro-reload", "RELOAD", QPointF(0.85, 0.77));\n}\n\nvoid KeyMapEditorDialog::loadBackground()
+void KeyMapEditorDialog::addHoldCombo()
+{
+    addNode("macro-emote", "EMOTE", QPointF(0.61, 0.58));
+    addNode("macro-reload", "RELOAD", QPointF(0.85, 0.77));
+}
+
+void KeyMapEditorDialog::loadBackground()
 {
     const QString file = QFileDialog::getOpenFileName(this, tr("Choose HUD screenshot"), QString(), tr("Images (*.png *.jpg *.jpeg *.bmp)"));
     if (file.isEmpty()) return;
@@ -169,7 +175,7 @@ void KeyMapEditorDialog::assignSelectedKey()
     const auto selected = m_scene->selectedItems();
     if (selected.isEmpty()) return;
     auto *item = dynamic_cast<QGraphicsRectItem *>(selected.first());
-    if (!item || item->data(KindRole).toString() == "joystick") return;
+    if (!item || item->data(KindRole).toString() == "joystick" || item->data(KindRole).toString().startsWith("macro-")) return;
     const QString key = QInputDialog::getText(this, tr("Change key"), tr("Keyboard key:"), QLineEdit::Normal, item->data(KeyRole).toString());
     if (key.trimmed().isEmpty()) return;
     item->setData(KeyRole, key.trimmed());
@@ -191,14 +197,24 @@ QJsonObject KeyMapEditorDialog::buildScript() const
 
     QJsonArray nodes;
     const auto items = m_scene->items(Qt::AscendingOrder);
-    bool hasJoystick = false;\n    bool hasEmoteStep = false;\n    bool hasReloadStep = false;\n    QPointF emotePos;\n    QPointF reloadPos;
+    bool hasJoystick = false;
+    bool hasEmoteStep = false;
+    bool hasReloadStep = false;
+    QPointF emotePos;
+    QPointF reloadPos;
     for (QGraphicsItem *graphicsItem : items) {
         auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
         if (!item) continue;
         const QString kind = item->data(KindRole).toString();
         if (kind.isEmpty() || kind == "background") continue;
         const QPointF p(item->pos().x() / CanvasWidth, item->pos().y() / CanvasHeight);
-        if (kind == "macro-emote") {\n            emotePos = p;\n            hasEmoteStep = true;\n        } else if (kind == "macro-reload") {\n            reloadPos = p;\n            hasReloadStep = true;\n        } else if (kind == "joystick") {
+        if (kind == "macro-emote") {
+            emotePos = p;
+            hasEmoteStep = true;
+        } else if (kind == "macro-reload") {
+            reloadPos = p;
+            hasReloadStep = true;
+        } else if (kind == "joystick") {
             if (hasJoystick) continue;
             hasJoystick = true;
             QJsonObject node{{"comment", "WASD movement joystick"}, {"type", "KMT_STEER_WHEEL"},
@@ -220,7 +236,14 @@ QJsonObject KeyMapEditorDialog::buildScript() const
                                      {"dragSpeed", 1.0}});
         }
     }
-    if (hasEmoteStep && hasReloadStep) {\n        QJsonArray clickNodes;\n        clickNodes.append(QJsonObject{{"delay", 0}, {"pos", QJsonObject{{"x", emotePos.x()}, {"y", emotePos.y()}}}});\n        clickNodes.append(QJsonObject{{"delay", 220}, {"pos", QJsonObject{{"x", reloadPos.x()}, {"y", reloadPos.y()}}}});\n        nodes.append(QJsonObject{{"comment", "Hold T: emote then reload; forward movement begins while T remains held"},\n                                 {"type", "KMT_CLICK_MULTI"}, {"key", "Key_T"}, {"clickNodes", clickNodes}});\n    }\n    if (!hasJoystick) {
+    if (hasEmoteStep && hasReloadStep) {
+        QJsonArray clickNodes;
+        clickNodes.append(QJsonObject{{"delay", 0}, {"pos", QJsonObject{{"x", emotePos.x()}, {"y", emotePos.y()}}}});
+        clickNodes.append(QJsonObject{{"delay", 220}, {"pos", QJsonObject{{"x", reloadPos.x()}, {"y", reloadPos.y()}}}});
+        nodes.append(QJsonObject{{"comment", "Hold T: emote then reload; forward movement begins while T remains held"},
+                                 {"type", "KMT_CLICK_MULTI"}, {"key", "Key_T"}, {"clickNodes", clickNodes}});
+    }
+    if (!hasJoystick) {
         nodes.append(QJsonObject{{"comment", "WASD movement joystick"}, {"type", "KMT_STEER_WHEEL"},
                                  {"centerPos", QJsonObject{{"x", 0.13}, {"y", 0.16}}},
                                  {"leftKey", "Key_A"}, {"rightKey", "Key_D"}, {"upKey", "Key_W"}, {"downKey", "Key_S"},
@@ -232,7 +255,8 @@ QJsonObject KeyMapEditorDialog::buildScript() const
 
 void KeyMapEditorDialog::saveAndClose()
 {
-    QSet<QString> assignedKeys;\n    assignedKeys.insert("Key_T");
+    QSet<QString> assignedKeys;
+    assignedKeys.insert("Key_T");
     for (QGraphicsItem *graphicsItem : m_scene->items()) {
         auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
         if (!item) continue;
@@ -245,7 +269,18 @@ void KeyMapEditorDialog::saveAndClose()
         }
         assignedKeys.insert(key);
     }
-    int emoteSteps = 0;\n    int reloadSteps = 0;\n    for (QGraphicsItem *graphicsItem : m_scene->items()) {\n        const QString kind = graphicsItem->data(KindRole).toString();\n        if (kind == "macro-emote") ++emoteSteps;\n        if (kind == "macro-reload") ++reloadSteps;\n    }\n    if (emoteSteps != 1 || reloadSteps != 1) {\n        QMessageBox::warning(this, tr("Hold combo setup"), tr("The hold combo needs exactly one EMOTE marker and one RELOAD marker. Remove duplicates or add the missing marker."));\n        return;\n    }\n    m_script = QString::fromUtf8(QJsonDocument(buildScript()).toJson(QJsonDocument::Indented));
+    int emoteSteps = 0;
+    int reloadSteps = 0;
+    for (QGraphicsItem *graphicsItem : m_scene->items()) {
+        const QString kind = graphicsItem->data(KindRole).toString();
+        if (kind == "macro-emote") ++emoteSteps;
+        if (kind == "macro-reload") ++reloadSteps;
+    }
+    if (emoteSteps != 1 || reloadSteps != 1) {
+        QMessageBox::warning(this, tr("Hold combo setup"), tr("The hold combo needs exactly one EMOTE marker and one RELOAD marker. Remove duplicates or add the missing marker."));
+        return;
+    }
+    m_script = QString::fromUtf8(QJsonDocument(buildScript()).toJson(QJsonDocument::Indented));
     accept();
 }
 
