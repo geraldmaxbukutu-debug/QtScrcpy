@@ -196,6 +196,7 @@ void KeyMapEditorDialog::addHoldCombo()
 {
     const auto items = m_scene->items();
     for (QGraphicsItem *item : items) {
+        if (item->parentItem()) continue;
         const QString kind = item->data(KindRole).toString();
         if (kind == "macro-emote" || kind == "macro-reload") {
             m_scene->removeItem(item);
@@ -270,6 +271,7 @@ void KeyMapEditorDialog::deleteSelected()
     }
     const auto allItems = m_scene->items();
     for (QGraphicsItem *item : allItems) {
+        if (item->parentItem()) continue;
         const QString kind = item->data(KindRole).toString();
         const bool pairedDrag = (kind == "drag-start" || kind == "drag-end") &&
             dragIds.contains(item->data(NodeIdRole).toInt());
