@@ -1,0 +1,224 @@
+#include "keymapeditordialog.h"
+
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QGraphicsPixmapItem>
+#include <QGraphicsRectItem>
+#include <QGraphicsScene>
+#include <QGraphicsTextItem>
+#include <QGraphicsView>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QKeySequence>
+#include <QFileInfo>
+
+namespace {
+const qreal CanvasWidth = 1000.0;
+const qreal CanvasHeight = 562.5;
+const int KindRole = Qt::UserRole + 1;
+const int KeyRole = Qt::UserRole + 2;
+
+QString qtKeyName(const QString &text)
+{
+    QString value = text.trimmed();
+    if (value.isEmpty()) return QString();
+    if (value.size() == 1 && value.at(0).isLetterOrNumber())
+        return QString("Key_%1").arg(value.toUpper());
+    if (value.compare("Space", Qt::CaseInsensitive) == 0) return "Key_Space";
+    if (value.compare("Shift", Qt::CaseInsensitive) == 0) return "Key_Shift";
+    if (value.compare("Ctrl", Qt::CaseInsensitive) == 0) return "Key_Control";
+    if (value.compare("Alt", Qt::CaseInsensitive) == 0) return "Key_Alt";
+    if (value.compare("Tab", Qt::CaseInsensitive) == 0) return "Key_Tab";
+    if (value.compare("Enter", Qt::CaseInsensitive) == 0) return "Key_Return";
+    if (value.compare("LeftButton", Qt::CaseInsensitive) == 0) return "LeftButton";
+    if (value.compare("RightButton", Qt::CaseInsensitive) == 0) return "RightButton";
+    return QString("Key_%1").arg(value);
+}
+}
+
+KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
+{
+    setWindowTitle(tr("Visual key mapping editor"));
+    resize(1180, 760);
+    m_scene = new QGraphicsScene(this);
+    m_scene->setSceneRect(0, 0, CanvasWidth, CanvasHeight);
+    m_scene->setBackgroundBrush(QColor("#17212b"));
+    m_view = new QGraphicsView(m_scene, this);
+    m_view->setMinimumSize(900, 506);
+    m_view->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+    m_view->setDragMode(QGraphicsView::RubberBandDrag);
+    m_view->setBackgroundBrush(QColor("#17212b"));
+
+    auto *root = new QVBoxLayout(this);
+    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Double-click a control to change its key. Add a screenshot as a background if you want precise placement. The editor saves and applies the mapping for this session."), this);
+    hint->setWordWrap(true);
+    root->addWidget(hint);
+    root->addWidget(m_view, 1);
+
+    auto *tools = new QHBoxLayout;
+    auto addButton = [tools, this](const QString &label, const char *slot) {
+        auto *button = new QPushButton(label, this);
+        tools->addWidget(button);
+        connect(button, SIGNAL(clicked()), this, slot);
+    };
+    addButton(tr("Add tap"), SLOT(addTap()));
+    addButton(tr("Add drag"), SLOT(addDrag()));
+    addButton(tr("Add WASD joystick"), SLOT(addJoystick()));
+    addButton(tr("Load HUD screenshot"), SLOT(loadBackground()));
+    addButton(tr("Change selected key"), SLOT(assignSelectedKey()));
+    root->addLayout(tools);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
+    root->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, this, &KeyMapEditorDialog::saveAndClose);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+    addNode("joystick", "WASD", QPointF(0.13, 0.16));
+    addNode("tap", "Space", QPointF(0.20, 0.88));
+    addNode("tap", "C", QPointF(0.08, 0.90));
+    addNode("tap", "E", QPointF(0.78, 0.30));
+    addNode("tap", "R", QPointF(0.50, 0.06));
+    addNode("tap", "F", QPointF(0.73, 0.50));
+}
+
+QGraphicsRectItem *KeyMapEditorDialog::addNode(const QString &kind, const QString &key, const QPointF &normalizedPos)
+{
+    const QSizeF size = kind == "joystick" ? QSizeF(92, 92) : QSizeF(72, 48);
+    auto *item = m_scene->addRect(QRectF(-size.width()/2, -size.height()/2, size.width(), size.height()),
+                                  QPen(QColor("#e5f3ff"), 2), QBrush(QColor(25, 110, 170, 210)));
+    item->setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemSendsGeometryChanges);
+    item->setPos(normalizedPos.x() * CanvasWidth, normalizedPos.y() * CanvasHeight);
+    item->setData(KindRole, kind);
+    item->setData(KeyRole, key);
+    auto *label = m_scene->addText(kind == "joystick" ? "W A S D" : key);
+    label->setDefaultTextColor(Qt::white);
+    label->setFont(QFont("Arial", 10, QFont::Bold));
+    label->setPos(item->pos().x() - label->boundingRect().width()/2,
+                  item->pos().y() - label->boundingRect().height()/2);
+    label->setData(KindRole, "label");
+    label->setParentItem(item);
+    label->setPos(-label->boundingRect().width()/2, -label->boundingRect().height()/2);
+    return item;
+}
+
+void KeyMapEditorDialog::addTap()
+{
+    const QString key = QInputDialog::getText(this, tr("New tap mapping"), tr("Keyboard key:"), QLineEdit::Normal, "E");
+    if (!key.trimmed().isEmpty()) addNode("tap", key.trimmed(), QPointF(0.5, 0.5));
+}
+
+void KeyMapEditorDialog::addDrag()
+{
+    const QString key = QInputDialog::getText(this, tr("New drag mapping"), tr("Keyboard key:"), QLineEdit::Normal, "G");
+    if (!key.trimmed().isEmpty()) addNode("drag", key.trimmed(), QPointF(0.5, 0.5));
+}
+
+void KeyMapEditorDialog::addJoystick()
+{
+    addNode("joystick", "WASD", QPointF(0.13, 0.16));
+}
+
+void KeyMapEditorDialog::loadBackground()
+{
+    const QString file = QFileDialog::getOpenFileName(this, tr("Choose HUD screenshot"), QString(), tr("Images (*.png *.jpg *.jpeg *.bmp)"));
+    if (file.isEmpty()) return;
+    QPixmap pixmap(file);
+    if (pixmap.isNull()) {
+        QMessageBox::warning(this, tr("Image error"), tr("The selected image could not be loaded."));
+        return;
+    }
+    const auto items = m_scene->items();
+    for (QGraphicsItem *item : items) {
+        if (item->data(KindRole).toString() == "background") {
+            m_scene->removeItem(item);
+            delete item;
+        }
+    }
+    auto *background = m_scene->addPixmap(pixmap.scaled(CanvasWidth, CanvasHeight, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    background->setZValue(-1000);
+    background->setData(KindRole, "background");
+}
+
+void KeyMapEditorDialog::assignSelectedKey()
+{
+    const auto selected = m_scene->selectedItems();
+    if (selected.isEmpty()) return;
+    auto *item = dynamic_cast<QGraphicsRectItem *>(selected.first());
+    if (!item || item->data(KindRole).toString() == "joystick") return;
+    const QString key = QInputDialog::getText(this, tr("Change key"), tr("Keyboard key:"), QLineEdit::Normal, item->data(KeyRole).toString());
+    if (key.trimmed().isEmpty()) return;
+    item->setData(KeyRole, key.trimmed());
+    if (!item->childItems().isEmpty()) {
+        if (auto *label = dynamic_cast<QGraphicsTextItem *>(item->childItems().first()))
+            label->setPlainText(key.trimmed());
+    }
+}
+
+QJsonObject KeyMapEditorDialog::buildScript() const
+{
+    QJsonObject root;
+    root.insert("switchKey", "Key_QuoteLeft");
+    QJsonObject mouseMove;
+    mouseMove.insert("startPos", QJsonObject{{"x", 0.78}, {"y", 0.76}});
+    mouseMove.insert("speedRatioX", 3.0);
+    mouseMove.insert("speedRatioY", 1.5);
+    root.insert("mouseMoveMap", mouseMove);
+
+    QJsonArray nodes;
+    const auto items = m_scene->items(Qt::AscendingOrder);
+    bool hasJoystick = false;
+    for (QGraphicsItem *graphicsItem : items) {
+        auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
+        if (!item) continue;
+        const QString kind = item->data(KindRole).toString();
+        if (kind.isEmpty() || kind == "background") continue;
+        const QPointF p(item->pos().x() / CanvasWidth, item->pos().y() / CanvasHeight);
+        if (kind == "joystick") {
+            if (hasJoystick) continue;
+            hasJoystick = true;
+            QJsonObject node{{"comment", "WASD movement joystick"}, {"type", "KMT_STEER_WHEEL"},
+                             {"centerPos", QJsonObject{{"x", p.x()}, {"y", p.y()}}},
+                             {"leftKey", "Key_A"}, {"rightKey", "Key_D"}, {"upKey", "Key_W"}, {"downKey", "Key_S"},
+                             {"leftOffset", 0.07}, {"rightOffset", 0.07}, {"upOffset", 0.07}, {"downOffset", 0.07}};
+            nodes.append(node);
+        } else if (kind == "tap") {
+            const QString key = qtKeyName(item->data(KeyRole).toString());
+            if (key.isEmpty()) continue;
+            nodes.append(QJsonObject{{"comment", "Visual tap mapping"}, {"type", "KMT_CLICK"}, {"key", key},
+                                     {"pos", QJsonObject{{"x", p.x()}, {"y", p.y()} }}, {"switchMap", false}});
+        } else if (kind == "drag") {
+            const QString key = qtKeyName(item->data(KeyRole).toString());
+            if (key.isEmpty()) continue;
+            nodes.append(QJsonObject{{"comment", "Visual drag mapping"}, {"type", "KMT_DRAG"}, {"key", key},
+                                     {"startPos", QJsonObject{{"x", p.x()}, {"y", p.y()} }},
+                                     {"endPos", QJsonObject{{"x", p.x()}, {"y", qMax(0.0, p.y()-0.16)} }},
+                                     {"dragSpeed", 1.0}});
+        }
+    }
+    if (!hasJoystick) {
+        nodes.append(QJsonObject{{"comment", "WASD movement joystick"}, {"type", "KMT_STEER_WHEEL"},
+                                 {"centerPos", QJsonObject{{"x", 0.13}, {"y", 0.16}}},
+                                 {"leftKey", "Key_A"}, {"rightKey", "Key_D"}, {"upKey", "Key_W"}, {"downKey", "Key_S"},
+                                 {"leftOffset", 0.07}, {"rightOffset", 0.07}, {"upOffset", 0.07}, {"downOffset", 0.07}});
+    }
+    root.insert("keyMapNodes", nodes);
+    return root;
+}
+
+void KeyMapEditorDialog::saveAndClose()
+{
+    m_script = QString::fromUtf8(QJsonDocument(buildScript()).toJson(QJsonDocument::Indented));
+    accept();
+}
+
+QString KeyMapEditorDialog::generatedScript() const
+{
+    return m_script;
+}
