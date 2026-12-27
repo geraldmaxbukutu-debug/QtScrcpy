@@ -50,7 +50,6 @@ jobs:
         with:
           version: ${{ matrix.qt-ver }}
           modules: ${{ matrix.qt-ver == '6.5.3' && 'qtmultimedia' || '' }}
-          cached: ${{ steps.cache-qt.outputs.cache-hit }}
 
       - uses: actions/checkout@v4
         with:
