@@ -63,7 +63,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     m_view->setBackgroundBrush(QColor("#17212b"));
 
     auto *root = new QVBoxLayout(this);
-    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Double-click a control to change its key. Add a screenshot as a background if you want precise placement. The editor saves and applies the mapping for this session."), this);
+    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Double-click a control to change its key. Add a screenshot as a background if you want precise placement. Select a control and use Change selected key to rebind it."), this);
     hint->setWordWrap(true);
     root->addWidget(hint);
     root->addWidget(m_view, 1);
@@ -92,6 +92,13 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     addNode("tap", "E", QPointF(0.78, 0.30));
     addNode("tap", "R", QPointF(0.50, 0.06));
     addNode("tap", "F", QPointF(0.73, 0.50));
+    addNode("tap", "LeftButton", QPointF(0.85, 0.77));
+    addNode("tap", "RightButton", QPointF(0.76, 0.70));
+    addNode("tap", "Shift", QPointF(0.06, 0.81));
+    addNode("tap", "Z", QPointF(0.83, 0.93));
+    addNode("tap", "Tab", QPointF(0.03, 0.78));
+    addNode("tap", "4", QPointF(0.03, 0.67));
+    addNode("tap", "3", QPointF(0.12, 0.42));
 }
 
 QGraphicsRectItem *KeyMapEditorDialog::addNode(const QString &kind, const QString &key, const QPointF &normalizedPos)
