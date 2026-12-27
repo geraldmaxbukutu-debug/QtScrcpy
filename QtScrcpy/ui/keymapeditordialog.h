@@ -2,6 +2,8 @@
 #define KEYMAPEDITORDIALOG_H
 
 #include <QDialog>
+#include <QJsonObject>
+#include <QPointF>
 
 class QGraphicsScene;
 class QGraphicsView;
