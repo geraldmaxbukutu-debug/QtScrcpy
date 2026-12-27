@@ -25,6 +25,9 @@
 #include <QPen>
 #include <QSet>
 #include <QFileInfo>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QGroupBox>
 
 namespace {
 const qreal CanvasWidth = 1000.0;
@@ -68,6 +71,35 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     hint->setWordWrap(true);
     root->addWidget(hint);
     root->addWidget(m_view, 1);
+
+    auto *aimBox = new QGroupBox(tr("Headshot / camera precision"), this);
+    auto *aimLayout = new QFormLayout(aimBox);
+    m_aimSpeedX = new QDoubleSpinBox(aimBox);
+    m_aimSpeedX->setRange(0.2, 8.0);
+    m_aimSpeedX->setSingleStep(0.1);
+    m_aimSpeedX->setDecimals(2);
+    m_aimSpeedX->setValue(2.2);
+    m_aimSpeedX->setSuffix(tr(" ×"));
+    m_aimSpeedY = new QDoubleSpinBox(aimBox);
+    m_aimSpeedY->setRange(0.2, 8.0);
+    m_aimSpeedY->setSingleStep(0.1);
+    m_aimSpeedY->setDecimals(2);
+    m_aimSpeedY->setValue(1.15);
+    m_aimSpeedY->setSuffix(tr(" ×"));
+    aimLayout->addRow(tr("Horizontal aim speed"), m_aimSpeedX);
+    aimLayout->addRow(tr("Vertical aim speed"), m_aimSpeedY);
+    auto *precisionPreset = new QPushButton(tr("Precision preset"), aimBox);
+    auto *balancedPreset = new QPushButton(tr("Balanced preset"), aimBox);
+    auto *fastPreset = new QPushButton(tr("Fast drag preset"), aimBox);
+    auto *presetRow = new QHBoxLayout;
+    presetRow->addWidget(precisionPreset);
+    presetRow->addWidget(balancedPreset);
+    presetRow->addWidget(fastPreset);
+    aimLayout->addRow(tr("Presets"), presetRow);
+    connect(precisionPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(1.35); m_aimSpeedY->setValue(0.85); });
+    connect(balancedPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(2.2); m_aimSpeedY->setValue(1.15); });
+    connect(fastPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(3.1); m_aimSpeedY->setValue(1.55); });
+    root->addWidget(aimBox);
 
     auto *tools = new QHBoxLayout;
     auto addButton = [tools, this](const QString &label, const char *slot) {
@@ -199,8 +231,8 @@ QJsonObject KeyMapEditorDialog::buildScript() const
     root.insert("switchKey", "Key_QuoteLeft");
     QJsonObject mouseMove;
     mouseMove.insert("startPos", QJsonObject{{"x", 0.78}, {"y", 0.76}});
-    mouseMove.insert("speedRatioX", 3.0);
-    mouseMove.insert("speedRatioY", 1.5);
+    mouseMove.insert("speedRatioX", m_aimSpeedX ? m_aimSpeedX->value() : 2.2);
+    mouseMove.insert("speedRatioY", m_aimSpeedY ? m_aimSpeedY->value() : 1.15);
     root.insert("mouseMoveMap", mouseMove);
 
     QJsonArray nodes;
