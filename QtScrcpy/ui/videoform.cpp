@@ -33,7 +33,7 @@
 VideoForm::VideoForm(bool framelessWindow, bool skin, bool showToolbar, int decodeMode, QWidget *parent) : QWidget(parent), ui(new Ui::videoForm), m_skin(skin), m_decodeMode(decodeMode)
 {
     ui->setupUi(this);
-    m_flexResizeTimer.setSingleShot(true);
+    m_holdMoveDelay.setSingleShot(true);\n    m_holdMoveDelay.setInterval(350);\n    connect(&m_holdMoveDelay, &QTimer::timeout, this, [this]() {\n        if (!m_holdComboActive) return;\n        auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);\n        if (!device) return;\n        QWidget *vw = videoWidget();\n        QKeyEvent moveDown(QEvent::KeyPress, Qt::Key_W, Qt::NoModifier);\n        device->keyEvent(&moveDown, m_frameSize, vw ? vw->size() : m_frameSize);\n        m_holdMoveStarted = true;\n    });\n    m_flexResizeTimer.setSingleShot(true);
     m_flexResizeTimer.setInterval(300);
     connect(&m_flexResizeTimer, &QTimer::timeout, this, [this]() {
         auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
@@ -929,27 +929,53 @@ void VideoForm::wheelEvent(QWheelEvent *event)
 void VideoForm::keyPressEvent(QKeyEvent *event)
 {
     auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
-    if (!device) {
+    if (!device) return;
+    if (event->key() == Qt::Key_T) {
+        if (!event->isAutoRepeat() && !m_holdComboActive) {
+            m_holdComboActive = true;
+            m_holdMoveStarted = false;
+            QWidget *vw = videoWidget();
+            QKeyEvent comboPress(QEvent::KeyPress, Qt::Key_T, Qt::NoModifier);
+            device->keyEvent(&comboPress, m_frameSize, vw ? vw->size() : m_frameSize);
+            m_holdMoveDelay.start();
+        }
         return;
     }
-    if (Qt::Key_Escape == event->key() && !event->isAutoRepeat() && isFullScreen()) {
-        switchFullScreen();
-    }
-
+    if (Qt::Key_Escape == event->key() && !event->isAutoRepeat() && isFullScreen()) switchFullScreen();
     QWidget *vw = videoWidget();
-    QSize widgetSize = vw ? vw->size() : m_frameSize;
-    emit device->keyEvent(event, m_frameSize, widgetSize);
+    emit device->keyEvent(event, m_frameSize, vw ? vw->size() : m_frameSize);
 }
 
 void VideoForm::keyReleaseEvent(QKeyEvent *event)
 {
-    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
-    if (!device) {
+    if (event->key() == Qt::Key_T) {
+        stopHoldCombo();
         return;
     }
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (!device) return;
     QWidget *vw = videoWidget();
-    QSize widgetSize = vw ? vw->size() : m_frameSize;
-    emit device->keyEvent(event, m_frameSize, widgetSize);
+    emit device->keyEvent(event, m_frameSize, vw ? vw->size() : m_frameSize);
+}
+
+void VideoForm::stopHoldCombo()
+{
+    m_holdMoveDelay.stop();
+    if (!m_holdComboActive) return;
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (device && m_holdMoveStarted) {
+        QWidget *vw = videoWidget();
+        QKeyEvent moveUp(QEvent::KeyRelease, Qt::Key_W, Qt::NoModifier);
+        device->keyEvent(&moveUp, m_frameSize, vw ? vw->size() : m_frameSize);
+    }
+    m_holdComboActive = false;
+    m_holdMoveStarted = false;
+}
+
+void VideoForm::focusOutEvent(QFocusEvent *event)
+{
+    stopHoldCombo();
+    QWidget::focusOutEvent(event);
 }
 
 void VideoForm::paintEvent(QPaintEvent *paint)
