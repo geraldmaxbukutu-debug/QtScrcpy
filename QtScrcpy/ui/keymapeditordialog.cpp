@@ -62,7 +62,7 @@ QString qtKeyName(const QString &text)
 
 KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
 {
-    setWindowTitle(tr("Visual key mapping editor"));
+    setWindowTitle(tr("Free Fire MAX — Tap & Drag HUD Mapper"));
     resize(1180, 760);
     m_scene = new QGraphicsScene(this);
     m_scene->setSceneRect(0, 0, CanvasWidth, CanvasHeight);
@@ -74,7 +74,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     m_view->setBackgroundBrush(QColor("#17212b"));
 
     auto *root = new QVBoxLayout(this);
-    auto *hint = new QLabel(tr("Drag controls to the matching HUD positions. Move the EMOTE and RELOAD markers onto those HUD buttons. Hold T to trigger emote, then reload, then forward movement; release T to stop moving. Load a HUD screenshot for precise placement."), this);
+    auto *hint = new QLabel(tr("Drag TAP markers onto HUD buttons. Each DRAG mapping has movable START and END handles; place both on the exact swipe path. Move the EMOTE and RELOAD markers onto those HUD buttons. Hold T to trigger emote, then reload, then forward movement; release T to stop moving. Load a HUD screenshot for precise placement."), this);
     hint->setWordWrap(true);
     root->addWidget(hint);
     root->addWidget(m_view, 1);
