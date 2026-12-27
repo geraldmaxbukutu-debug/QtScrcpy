@@ -3,6 +3,7 @@
 
 #include <QDialog>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QPointF>
 
 class QGraphicsScene;
@@ -16,6 +17,7 @@ class KeyMapEditorDialog : public QDialog
 public:
     explicit KeyMapEditorDialog(QWidget *parent = nullptr);
     QString generatedScript() const;
+    void loadScript(const QString &script);
 
 private slots:
     void addTap();
@@ -25,6 +27,7 @@ private slots:
     void loadBackground();
     void assignSelectedKey();
     void deleteSelected();
+    void importMapping();
     void saveAndClose();
 
 private:
@@ -36,6 +39,8 @@ private:
     QDoubleSpinBox *m_aimSpeedX = nullptr;
     QDoubleSpinBox *m_aimSpeedY = nullptr;
     QString m_script;
+    QString m_switchKey = "Key_QuoteLeft";
+    QJsonArray m_passthroughNodes;
 };
 
 #endif
