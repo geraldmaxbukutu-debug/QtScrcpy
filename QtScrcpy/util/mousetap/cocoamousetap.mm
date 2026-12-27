@@ -34,6 +34,14 @@ static CGEventRef Cocoa_MouseTapCallback(CGEventTapProxy proxy, CGEventType type
             }
         case kCGEventTapDisabledByUserInput:
             {
+                // macOS may disable an event tap after user input or a system
+                // interruption. Leaving it disabled makes mouse capture appear
+                // to unlock permanently until the player toggles aim again.
+                // Re-enable it just like the timeout path so FPS mouse capture
+                // recovers automatically without requiring a manual re-lock.
+                if (tapdata && tapdata->tap) {
+                    CGEventTapEnable(tapdata->tap, true);
+                }
                 return nullptr;
             }
         default:

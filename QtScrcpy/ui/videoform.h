@@ -35,6 +35,7 @@ public:
     void showFPS(bool show);
     void switchFullScreen();
     bool isHost();
+    void setHoldComboEnabled(bool enabled);
 
 private:
     void onFrame(int width, int height, uint8_t* dataY, uint8_t* dataU, uint8_t* dataV,
@@ -67,6 +68,8 @@ protected:
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
+    void stopHoldCombo();
 
     void paintEvent(QPaintEvent *) override;
     void showEvent(QShowEvent *event) override;
@@ -107,6 +110,10 @@ private:
     bool m_metalFirstFrame = true;  // Metal 首次帧标记
     bool m_flexDisplay = false;
     bool m_preventAutoResize = false;
+    bool m_holdComboEnabled = false;
+    bool m_holdComboActive = false;
+    bool m_holdMoveStarted = false;
+    QTimer m_holdMoveDelay;
     QTimer m_flexResizeTimer;
     QSize m_pendingDisplaySize;
 

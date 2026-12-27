@@ -29,13 +29,21 @@ endif()
 
 # MacOS
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    # mac default arch arm64
+    # Respect an explicitly requested architecture. On Intel Macs (such as
+    # the 2012 MacBook Pro), default to x86_64 instead of an un-runnable arm64
+    # binary. Apple Silicon continues to default to arm64.
     if(NOT CMAKE_OSX_ARCHITECTURES)
-        set(CMAKE_OSX_ARCHITECTURES arm64)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+            set(CMAKE_OSX_ARCHITECTURES x86_64)
+        else()
+            set(CMAKE_OSX_ARCHITECTURES arm64)
+        endif()
     endif()
 
-    if (CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
+    if(CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
         set(QC_CPU_ARCH arm64)
+    elseif(CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+        set(QC_CPU_ARCH x64)
     endif()
 endif()
 
@@ -175,6 +183,8 @@ source_group(audio FILES ${QC_AUDIO_SOURCES})
 set(QC_UI_SOURCES
     ui/toolform.h
     ui/toolform.cpp
+    ui/keymapeditordialog.h
+    ui/keymapeditordialog.cpp
     ui/toolform.ui
     ui/videoform.h
     ui/videoform.cpp

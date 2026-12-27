@@ -2,8 +2,14 @@
 #include <QHideEvent>
 #include <QMouseEvent>
 #include <QShowEvent>
+#include <QMessageBox>
+#include <QSaveFile>
 
 #include "iconhelper.h"
+#include "keymapeditordialog.h"
+#include "config.h"
+#include <QDir>
+#include <QFile>
 #include "toolform.h"
 #include "ui_toolform.h"
 #include "videoform.h"
@@ -29,6 +35,13 @@ void ToolForm::setSerial(const QString &serial)
 {
     m_serial = serial;
     updateCameraMode();
+    const QString savedMap = Config::getInstance().getConfigDirectory() + "/keymaps/FreeFireVisual.json";
+    QFile mapFile(savedMap);
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (device && mapFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        device->updateScript(QString::fromUtf8(mapFile.readAll()));
+        mapFile.close();
+    }
 }
 
 bool ToolForm::isHost()
@@ -56,6 +69,7 @@ void ToolForm::updateCameraMode()
     ui->homeBtn->setVisible(!camera);
     ui->returnBtn->setVisible(!camera);
     ui->clipboardBtn->setVisible(!camera);
+    ui->keymapBtn->setVisible(!camera);
     ui->cameraTorchBtn->setVisible(camera);
     ui->cameraZoomOutBtn->setVisible(camera);
     ui->cameraZoomInBtn->setVisible(camera);
@@ -81,6 +95,7 @@ void ToolForm::initStyle()
     IconHelper::Instance()->SetIcon(ui->touchBtn, QChar(0xf111), 15);
     IconHelper::Instance()->SetIcon(ui->groupControlBtn, QChar(0xf0c0), 15);
     IconHelper::Instance()->SetIcon(ui->clipboardBtn, QChar(0xf0c5), 15);
+    IconHelper::Instance()->SetIcon(ui->keymapBtn, QChar(0xf11b), 15);
     IconHelper::Instance()->SetIcon(ui->cameraTorchBtn, QChar(0xf0eb), 15);
     IconHelper::Instance()->SetIcon(ui->cameraZoomOutBtn, QChar(0xf010), 15);
     IconHelper::Instance()->SetIcon(ui->cameraZoomInBtn, QChar(0xf00e), 15);
@@ -314,4 +329,44 @@ void ToolForm::on_clipboardBtn_clicked()
         return;
     }
     device->requestDeviceClipboard();
+}
+void ToolForm::on_keymapBtn_clicked()
+{
+    auto device = qsc::IDeviceManage::getInstance().getDevice(m_serial);
+    if (!device) return;
+    KeyMapEditorDialog editor(this);
+    const QString directory = Config::getInstance().getConfigDirectory() + "/keymaps";
+    const QString mapPath = directory + "/FreeFireVisual.json";
+    QFile existingMap(mapPath);
+    if (existingMap.exists()) {
+        if (!existingMap.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            QMessageBox::warning(this, tr("Keymap"), tr("The saved Free Fire mapping could not be read."));
+            return;
+        }
+        const QString savedScript = QString::fromUtf8(existingMap.readAll());
+        existingMap.close();
+        if (!editor.loadScript(savedScript)) return;
+    }
+    if (editor.exec() != QDialog::Accepted) return;
+    const QString script = editor.generatedScript();
+    if (script.isEmpty()) return;
+    if (!QDir().mkpath(directory)) {
+        QMessageBox::critical(this, tr("Keymap"), tr("Could not create the keymaps directory."));
+        return;
+    }
+    QSaveFile mapFile(mapPath);
+    if (!mapFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::critical(this, tr("Keymap"), tr("Could not open the mapping file for saving."));
+        return;
+    }
+    const QByteArray bytes = script.toUtf8();
+    if (mapFile.write(bytes) != bytes.size() || !mapFile.commit()) {
+        mapFile.cancelWriting();
+        QMessageBox::critical(this, tr("Keymap"), tr("The mapping could not be saved completely. The previous saved mapping has been preserved."));
+        return;
+    }
+    device->updateScript(script);
+    if (auto *videoForm = dynamic_cast<VideoForm *>(parent())) {
+        videoForm->setHoldComboEnabled(true);
+    }
 }
