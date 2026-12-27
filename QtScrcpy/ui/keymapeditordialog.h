@@ -8,6 +8,7 @@
 class QGraphicsScene;
 class QGraphicsView;
 class QGraphicsRectItem;
+class QDoubleSpinBox;
 
 class KeyMapEditorDialog : public QDialog
 {
@@ -31,6 +32,8 @@ private:
 
     QGraphicsScene *m_scene = nullptr;
     QGraphicsView *m_view = nullptr;
+    QDoubleSpinBox *m_aimSpeedX = nullptr;
+    QDoubleSpinBox *m_aimSpeedY = nullptr;
     QString m_script;
 };
 
