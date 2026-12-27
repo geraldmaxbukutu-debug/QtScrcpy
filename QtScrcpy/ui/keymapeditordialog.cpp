@@ -25,12 +25,11 @@
 #include <QPen>
 #include <QSet>
 #include <QFileInfo>
+#include <QJsonParseError>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
-#include <QGraphicsEllipseItem>
 #include <QMap>
-#include <QSet>
 
 namespace {
 const qreal CanvasWidth = 1000.0;
@@ -118,6 +117,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     addButton(tr("Add WASD joystick"), SLOT(addJoystick()));
     addButton(tr("Add Emote → Reload hold combo"), SLOT(addHoldCombo()));
     addButton(tr("Load HUD screenshot"), SLOT(loadBackground()));
+    addButton(tr("Import mapping JSON"), SLOT(importMapping()));
     addButton(tr("Change selected key"), SLOT(assignSelectedKey()));
     addButton(tr("Delete selected"), SLOT(deleteSelected()));
     root->addLayout(tools);
@@ -259,6 +259,84 @@ void KeyMapEditorDialog::assignSelectedKey()
     }
 }
 
+void KeyMapEditorDialog::importMapping()
+{
+    const QString fileName = QFileDialog::getOpenFileName(this, tr("Import QtScrcpy keymap"), QString(), tr("JSON files (*.json)"));
+    if (fileName.isEmpty()) return;
+    QFile file(fileName);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, tr("Import failed"), tr("Could not open the selected mapping file."));
+        return;
+    }
+    loadScript(QString::fromUtf8(file.readAll()));
+}
+
+void KeyMapEditorDialog::loadScript(const QString &script)
+{
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(script.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        QMessageBox::warning(this, tr("Invalid mapping"), tr("The selected file is not a valid QtScrcpy JSON keymap: %1").arg(parseError.errorString()));
+        return;
+    }
+    const auto existingItems = m_scene->items();
+    for (QGraphicsItem *item : existingItems) {
+        if (item->parentItem()) continue;
+        if (item->data(KindRole).toString() != "background") {
+            m_scene->removeItem(item);
+            delete item;
+        }
+    }
+    m_passthroughNodes = QJsonArray();
+    const QJsonObject root = document.object();
+    if (root.value("switchKey").isString()) m_switchKey = root.value("switchKey").toString();
+    const QJsonObject mouseMove = root.value("mouseMoveMap").toObject();
+    if (mouseMove.value("speedRatioX").isDouble()) m_aimSpeedX->setValue(mouseMove.value("speedRatioX").toDouble());
+    else if (mouseMove.value("speedRatio").isDouble()) m_aimSpeedX->setValue(mouseMove.value("speedRatio").toDouble());
+    if (mouseMove.value("speedRatioY").isDouble()) m_aimSpeedY->setValue(mouseMove.value("speedRatioY").toDouble());
+    else if (mouseMove.value("speedRatio").isDouble()) m_aimSpeedY->setValue(mouseMove.value("speedRatio").toDouble() / 2.25);
+    bool hasJoystick = false;
+    bool hasMacro = false;
+    const QJsonArray nodes = root.value("keyMapNodes").toArray();
+    for (const QJsonValue &value : nodes) {
+        if (!value.isObject()) continue;
+        const QJsonObject node = value.toObject();
+        const QString type = node.value("type").toString();
+        const QString key = node.value("key").toString();
+        if (type == "KMT_CLICK" && node.value("pos").isObject()) {
+            const QJsonObject pos = node.value("pos").toObject();
+            addNode("tap", key, QPointF(pos.value("x").toDouble(), pos.value("y").toDouble()));
+        } else if (type == "KMT_DRAG" && node.value("startPos").isObject() && node.value("endPos").isObject()) {
+            const QJsonObject startPos = node.value("startPos").toObject();
+            const QJsonObject endPos = node.value("endPos").toObject();
+            const int nodeId = nextDragNodeId++;
+            auto *start = addNode("drag-start", key, QPointF(startPos.value("x").toDouble(), startPos.value("y").toDouble()));
+            auto *end = addNode("drag-end", key, QPointF(endPos.value("x").toDouble(), endPos.value("y").toDouble()));
+            start->setData(NodeIdRole, nodeId);
+            end->setData(NodeIdRole, nodeId);
+        } else if (type == "KMT_STEER_WHEEL" && node.value("centerPos").isObject()) {
+            const QJsonObject pos = node.value("centerPos").toObject();
+            addNode("joystick", "WASD", QPointF(pos.value("x").toDouble(), pos.value("y").toDouble()));
+            hasJoystick = true;
+        } else if (type == "KMT_CLICK_MULTI" && key == "Key_T" && node.value("clickNodes").isArray()) {
+            const QJsonArray clicks = node.value("clickNodes").toArray();
+            if (clicks.size() >= 2 && clicks.at(0).toObject().value("pos").isObject() && clicks.at(1).toObject().value("pos").isObject()) {
+                const QJsonObject first = clicks.at(0).toObject().value("pos").toObject();
+                const QJsonObject second = clicks.at(1).toObject().value("pos").toObject();
+                addNode("macro-emote", "EMOTE", QPointF(first.value("x").toDouble(), first.value("y").toDouble()));
+                addNode("macro-reload", "RELOAD", QPointF(second.value("x").toDouble(), second.value("y").toDouble()));
+                hasMacro = true;
+            } else { m_passthroughNodes.append(node); }
+        } else {
+            m_passthroughNodes.append(node);
+        }
+    }
+    if (!hasJoystick) addNode("joystick", "WASD", QPointF(0.13, 0.16));
+    if (!hasMacro) {
+        addNode("macro-emote", "EMOTE", QPointF(0.61, 0.58));
+        addNode("macro-reload", "RELOAD", QPointF(0.85, 0.77));
+    }
+}
 void KeyMapEditorDialog::deleteSelected()
 {
     const auto selected = m_scene->selectedItems();
@@ -285,7 +363,7 @@ void KeyMapEditorDialog::deleteSelected()
 QJsonObject KeyMapEditorDialog::buildScript() const
 {
     QJsonObject root;
-    root.insert("switchKey", "Key_QuoteLeft");
+    root.insert("switchKey", m_switchKey);
     QJsonObject mouseMove;
     mouseMove.insert("startPos", QJsonObject{{"x", 0.78}, {"y", 0.76}});
     mouseMove.insert("speedRatioX", m_aimSpeedX ? m_aimSpeedX->value() : 0.0022);
@@ -353,6 +431,9 @@ QJsonObject KeyMapEditorDialog::buildScript() const
         clickNodes.append(QJsonObject{{"delay", 220}, {"pos", QJsonObject{{"x", reloadPos.x()}, {"y", reloadPos.y()}}}});
         nodes.append(QJsonObject{{"comment", "Hold T: emote then reload; forward movement begins while T remains held"},
                                  {"type", "KMT_CLICK_MULTI"}, {"key", "Key_T"}, {"clickNodes", clickNodes}});
+    }
+    for (const QJsonValue &extraNode : m_passthroughNodes) {
+        if (extraNode.isObject()) nodes.append(extraNode);
     }
     if (!hasJoystick) {
         nodes.append(QJsonObject{{"comment", "WASD movement joystick"}, {"type", "KMT_STEER_WHEEL"},
