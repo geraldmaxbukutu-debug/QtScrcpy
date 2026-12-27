@@ -343,8 +343,9 @@ void ToolForm::on_keymapBtn_clicked()
             QMessageBox::warning(this, tr("Keymap"), tr("The saved Free Fire mapping could not be read."));
             return;
         }
-        editor.loadScript(QString::fromUtf8(existingMap.readAll()));
+        const QString savedScript = QString::fromUtf8(existingMap.readAll());
         existingMap.close();
+        if (!editor.loadScript(savedScript)) return;
     }
     if (editor.exec() != QDialog::Accepted) return;
     const QString script = editor.generatedScript();
