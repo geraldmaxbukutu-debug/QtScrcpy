@@ -19,7 +19,7 @@ public:
 private slots:
     void addTap();
     void addDrag();
-    void addJoystick();
+    void addJoystick();\n    void addHoldCombo();
     void loadBackground();
     void assignSelectedKey();
     void saveAndClose();
