@@ -35,6 +35,7 @@ public:
     void showFPS(bool show);
     void switchFullScreen();
     bool isHost();
+    void setHoldComboEnabled(bool enabled);
 
 private:
     void onFrame(int width, int height, uint8_t* dataY, uint8_t* dataU, uint8_t* dataV,
