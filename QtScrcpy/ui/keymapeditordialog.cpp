@@ -270,16 +270,20 @@ void KeyMapEditorDialog::importMapping()
         QMessageBox::warning(this, tr("Import failed"), tr("Could not open the selected mapping file."));
         return;
     }
-    loadScript(QString::fromUtf8(file.readAll()));
+    if (!loadScript(QString::fromUtf8(file.readAll()))) return;
 }
 
-void KeyMapEditorDialog::loadScript(const QString &script)
+bool KeyMapEditorDialog::loadScript(const QString &script)
 {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(script.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         QMessageBox::warning(this, tr("Invalid mapping"), tr("The selected file is not a valid QtScrcpy JSON keymap: %1").arg(parseError.errorString()));
-        return;
+        return false;
+    }
+    if (!document.object().value("switchKey").isString() || !document.object().value("keyMapNodes").isArray()) {
+        QMessageBox::warning(this, tr("Invalid mapping"), tr("The JSON must contain a switchKey and a keyMapNodes array."));
+        return false;
     }
     const auto existingItems = m_scene->items();
     for (QGraphicsItem *item : existingItems) {
@@ -338,6 +342,7 @@ void KeyMapEditorDialog::loadScript(const QString &script)
         addNode("macro-emote", "EMOTE", QPointF(0.61, 0.58));
         addNode("macro-reload", "RELOAD", QPointF(0.85, 0.77));
     }
+    return true;
 }
 void KeyMapEditorDialog::deleteSelected()
 {
