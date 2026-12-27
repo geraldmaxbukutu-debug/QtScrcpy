@@ -28,12 +28,18 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QGraphicsEllipseItem>
+#include <QMap>
+#include <QSet>
 
 namespace {
 const qreal CanvasWidth = 1000.0;
 const qreal CanvasHeight = 462.0;
 const int KindRole = Qt::UserRole + 1;
 const int KeyRole = Qt::UserRole + 2;
+const int NodeIdRole = Qt::UserRole + 3;
+const int EndpointRole = Qt::UserRole + 4;
+int nextDragNodeId = 1;
 
 QString qtKeyName(const QString &text)
 {
@@ -113,6 +119,7 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     addButton(tr("Add Emote → Reload hold combo"), SLOT(addHoldCombo()));
     addButton(tr("Load HUD screenshot"), SLOT(loadBackground()));
     addButton(tr("Change selected key"), SLOT(assignSelectedKey()));
+    addButton(tr("Delete selected"), SLOT(deleteSelected()));
     root->addLayout(tools);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
@@ -146,7 +153,9 @@ QGraphicsRectItem *KeyMapEditorDialog::addNode(const QString &kind, const QStrin
     item->setPos(normalizedPos.x() * CanvasWidth, normalizedPos.y() * CanvasHeight);
     item->setData(KindRole, kind);
     item->setData(KeyRole, key);
-    const QString nodeLabel = kind == "joystick" ? "W A S D" : (kind == "macro-emote" || kind == "macro-reload" ? key : key);
+    const QString nodeLabel = kind == "joystick" ? "W A S D" :
+        (kind == "drag-start" ? QString("START %1").arg(key) :
+         (kind == "drag-end" ? QString("END %1").arg(key) : key));
     auto *label = m_scene->addText(nodeLabel);
     label->setDefaultTextColor(Qt::white);
     label->setFont(QFont("Arial", 10, QFont::Bold));
@@ -167,7 +176,15 @@ void KeyMapEditorDialog::addTap()
 void KeyMapEditorDialog::addDrag()
 {
     const QString key = QInputDialog::getText(this, tr("New drag mapping"), tr("Keyboard key:"), QLineEdit::Normal, "G");
-    if (!key.trimmed().isEmpty()) addNode("drag", key.trimmed(), QPointF(0.5, 0.5));
+    if (!key.trimmed().isEmpty()) {
+        const int nodeId = nextDragNodeId++;
+        auto *start = addNode("drag-start", key.trimmed(), QPointF(0.50, 0.65));
+        auto *end = addNode("drag-end", key.trimmed(), QPointF(0.50, 0.35));
+        start->setData(NodeIdRole, nodeId);
+        start->setData(EndpointRole, "start");
+        end->setData(NodeIdRole, nodeId);
+        end->setData(EndpointRole, "end");
+    }
 }
 
 void KeyMapEditorDialog::addJoystick()
@@ -215,13 +232,51 @@ void KeyMapEditorDialog::assignSelectedKey()
     const auto selected = m_scene->selectedItems();
     if (selected.isEmpty()) return;
     auto *item = dynamic_cast<QGraphicsRectItem *>(selected.first());
-    if (!item || item->data(KindRole).toString() == "joystick" || item->data(KindRole).toString().startsWith("macro-")) return;
+    if (!item) return;
+    const QString kind = item->data(KindRole).toString();
+    if (kind == "joystick" || kind.startsWith("macro-") || kind == "drag-end") return;
     const QString key = QInputDialog::getText(this, tr("Change key"), tr("Keyboard key:"), QLineEdit::Normal, item->data(KeyRole).toString());
     if (key.trimmed().isEmpty()) return;
     item->setData(KeyRole, key.trimmed());
-    if (!item->childItems().isEmpty()) {
-        if (auto *label = dynamic_cast<QGraphicsTextItem *>(item->childItems().first()))
-            label->setPlainText(key.trimmed());
+    auto updateLabel = [](QGraphicsRectItem *target, const QString &labelText) {
+        if (!target->childItems().isEmpty()) {
+            if (auto *label = dynamic_cast<QGraphicsTextItem *>(target->childItems().first()))
+                label->setPlainText(labelText);
+        }
+    };
+    updateLabel(item, kind == "drag-start" ? QString("START %1").arg(key.trimmed()) : key.trimmed());
+    if (kind == "drag-start") {
+        const int nodeId = item->data(NodeIdRole).toInt();
+        for (QGraphicsItem *candidate : m_scene->items()) {
+            auto *paired = dynamic_cast<QGraphicsRectItem *>(candidate);
+            if (paired && paired->data(KindRole).toString() == "drag-end" &&
+                paired->data(NodeIdRole).toInt() == nodeId) {
+                paired->setData(KeyRole, key.trimmed());
+                updateLabel(paired, QString("END %1").arg(key.trimmed()));
+            }
+        }
+    }
+}
+
+void KeyMapEditorDialog::deleteSelected()
+{
+    const auto selected = m_scene->selectedItems();
+    if (selected.isEmpty()) return;
+    QSet<int> dragIds;
+    for (QGraphicsItem *item : selected) {
+        const QString kind = item->data(KindRole).toString();
+        if (kind == "drag-start" || kind == "drag-end")
+            dragIds.insert(item->data(NodeIdRole).toInt());
+    }
+    const auto allItems = m_scene->items();
+    for (QGraphicsItem *item : allItems) {
+        const QString kind = item->data(KindRole).toString();
+        const bool pairedDrag = (kind == "drag-start" || kind == "drag-end") &&
+            dragIds.contains(item->data(NodeIdRole).toInt());
+        if (selected.contains(item) || pairedDrag) {
+            m_scene->removeItem(item);
+            delete item;
+        }
     }
 }
 
@@ -242,6 +297,9 @@ QJsonObject KeyMapEditorDialog::buildScript() const
     bool hasReloadStep = false;
     QPointF emotePos;
     QPointF reloadPos;
+    QMap<int, QPointF> dragStarts;
+    QMap<int, QPointF> dragEnds;
+    QMap<int, QString> dragKeys;
     for (QGraphicsItem *graphicsItem : items) {
         auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
         if (!item) continue;
@@ -267,14 +325,25 @@ QJsonObject KeyMapEditorDialog::buildScript() const
             if (key.isEmpty()) continue;
             nodes.append(QJsonObject{{"comment", "Visual tap mapping"}, {"type", "KMT_CLICK"}, {"key", key},
                                      {"pos", QJsonObject{{"x", p.x()}, {"y", p.y()} }}, {"switchMap", false}});
-        } else if (kind == "drag") {
-            const QString key = qtKeyName(item->data(KeyRole).toString());
-            if (key.isEmpty()) continue;
-            nodes.append(QJsonObject{{"comment", "Visual drag mapping"}, {"type", "KMT_DRAG"}, {"key", key},
-                                     {"startPos", QJsonObject{{"x", p.x()}, {"y", p.y()} }},
-                                     {"endPos", QJsonObject{{"x", p.x()}, {"y", qMax(0.0, p.y()-0.16)} }},
-                                     {"dragSpeed", 1.0}});
+        } else if (kind == "drag-start") {
+            const int nodeId = item->data(NodeIdRole).toInt();
+            dragStarts.insert(nodeId, p);
+            dragKeys.insert(nodeId, qtKeyName(item->data(KeyRole).toString()));
+        } else if (kind == "drag-end") {
+            dragEnds.insert(item->data(NodeIdRole).toInt(), p);
         }
+    }
+    for (auto it = dragStarts.constBegin(); it != dragStarts.constEnd(); ++it) {
+        const int nodeId = it.key();
+        if (!dragEnds.contains(nodeId)) continue;
+        const QString key = dragKeys.value(nodeId);
+        if (key.isEmpty()) continue;
+        const QPointF start = it.value();
+        const QPointF end = dragEnds.value(nodeId);
+        nodes.append(QJsonObject{{"comment", "Visual drag mapping"}, {"type", "KMT_DRAG"}, {"key", key},
+                                 {"startPos", QJsonObject{{"x", start.x()}, {"y", start.y()} }},
+                                 {"endPos", QJsonObject{{"x", end.x()}, {"y", end.y()} }},
+                                 {"dragSpeed", 1.0}});
     }
     if (hasEmoteStep && hasReloadStep) {
         QJsonArray clickNodes;
@@ -301,13 +370,25 @@ void KeyMapEditorDialog::saveAndClose()
         auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
         if (!item) continue;
         const QString kind = item->data(KindRole).toString();
-        if (kind != "tap" && kind != "drag") continue;
+        if (kind != "tap" && kind != "drag-start") continue;
         const QString key = qtKeyName(item->data(KeyRole).toString());
         if (assignedKeys.contains(key)) {
             QMessageBox::warning(this, tr("Duplicate key"), tr("The key %1 is assigned more than once. Change one of the controls before saving.").arg(key));
             return;
         }
         assignedKeys.insert(key);
+    }
+    QSet<int> startIds;
+    QSet<int> endIds;
+    for (QGraphicsItem *graphicsItem : m_scene->items()) {
+        const QString kind = graphicsItem->data(KindRole).toString();
+        if (kind == "drag-start") startIds.insert(graphicsItem->data(NodeIdRole).toInt());
+        if (kind == "drag-end") endIds.insert(graphicsItem->data(NodeIdRole).toInt());
+    }
+    if (startIds != endIds) {
+        QMessageBox::warning(this, tr("Incomplete drag mapping"),
+                             tr("Every drag mapping needs both a START and END handle. Add the missing handle or delete the incomplete mapping."));
+        return;
     }
     int emoteSteps = 0;
     int reloadSteps = 0;
