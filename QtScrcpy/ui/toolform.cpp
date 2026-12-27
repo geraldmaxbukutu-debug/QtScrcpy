@@ -343,4 +343,7 @@ void ToolForm::on_keymapBtn_clicked()
     mapFile.write(script.toUtf8());
     mapFile.close();
     device->updateScript(script);
+    if (auto *videoForm = dynamic_cast<VideoForm *>(parent())) {
+        videoForm->setHoldComboEnabled(true);
+    }
 }
