@@ -23,6 +23,7 @@
 #include <QColor>
 #include <QBrush>
 #include <QPen>
+#include <QSet>
 #include <QFileInfo>
 
 namespace {
@@ -227,6 +228,19 @@ QJsonObject KeyMapEditorDialog::buildScript() const
 
 void KeyMapEditorDialog::saveAndClose()
 {
+    QSet<QString> assignedKeys;
+    for (QGraphicsItem *graphicsItem : m_scene->items()) {
+        auto *item = dynamic_cast<QGraphicsRectItem *>(graphicsItem);
+        if (!item) continue;
+        const QString kind = item->data(KindRole).toString();
+        if (kind != "tap" && kind != "drag") continue;
+        const QString key = qtKeyName(item->data(KeyRole).toString());
+        if (assignedKeys.contains(key)) {
+            QMessageBox::warning(this, tr("Duplicate key"), tr("The key %1 is assigned more than once. Change one of the controls before saving.").arg(key));
+            return;
+        }
+        assignedKeys.insert(key);
+    }
     m_script = QString::fromUtf8(QJsonDocument(buildScript()).toJson(QJsonDocument::Indented));
     accept();
 }
