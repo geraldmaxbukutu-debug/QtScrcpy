@@ -39,7 +39,7 @@ If the app starts but reports missing Qt frameworks, run the `macdeployqt` that 
 1. Start QtScrcpy, refresh devices, connect the phone over USB, and start the mirroring service.
 2. Open the video window's keymap editor (keyboard icon).
 3. Load a screenshot of the actual in-game HUD. The editor stretches the screenshot to its fixed 1000×462 canvas; align the markers to the visible HUD controls and verify every position in-game before competitive use.
-4. Keep the default balanced aim ratios initially: X 0.00220, Y 0.00115. QtScrcpy's mapping format defines larger ratio values as lower sensitivity. Precision uses X 0.00350 / Y 0.00200; Fast Drag uses X 0.00140 / Y 0.00100. These are starting points, not guaranteed headshot settings.
+4. Keep the default balanced aim ratios initially: X 2.200, Y 1.150. QtScrcpy's mapping format defines larger ratio values as lower sensitivity (the parser requires a ratio of at least 0.001). Precision uses X 3.500 / Y 2.000; Fast Drag uses X 1.400 / Y 1.000. These are starting points, not guaranteed headshot settings.
 5. Save the map, press the configured mapping toggle key (`~` / backtick) to enable custom mapping, and verify that mouse-look is active before testing controls.
 
 ## Test checklist (training ground first)
