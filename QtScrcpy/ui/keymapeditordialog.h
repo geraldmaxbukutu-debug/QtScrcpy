@@ -17,7 +17,7 @@ class KeyMapEditorDialog : public QDialog
 public:
     explicit KeyMapEditorDialog(QWidget *parent = nullptr);
     QString generatedScript() const;
-    void loadScript(const QString &script);
+    bool loadScript(const QString &script);
 
 private slots:
     void addTap();
