@@ -75,19 +75,19 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     auto *aimBox = new QGroupBox(tr("Headshot / camera precision"), this);
     auto *aimLayout = new QFormLayout(aimBox);
     m_aimSpeedX = new QDoubleSpinBox(aimBox);
-    m_aimSpeedX->setRange(0.2, 8.0);
-    m_aimSpeedX->setSingleStep(0.1);
-    m_aimSpeedX->setDecimals(2);
-    m_aimSpeedX->setValue(2.2);
+    m_aimSpeedX->setRange(0.001, 0.02);
+    m_aimSpeedX->setSingleStep(0.0001);
+    m_aimSpeedX->setDecimals(5);
+    m_aimSpeedX->setValue(0.0022);
     m_aimSpeedX->setSuffix(tr(" ×"));
     m_aimSpeedY = new QDoubleSpinBox(aimBox);
-    m_aimSpeedY->setRange(0.2, 8.0);
-    m_aimSpeedY->setSingleStep(0.1);
-    m_aimSpeedY->setDecimals(2);
-    m_aimSpeedY->setValue(1.15);
+    m_aimSpeedY->setRange(0.001, 0.02);
+    m_aimSpeedY->setSingleStep(0.0001);
+    m_aimSpeedY->setDecimals(5);
+    m_aimSpeedY->setValue(0.00115);
     m_aimSpeedY->setSuffix(tr(" ×"));
-    aimLayout->addRow(tr("Horizontal aim speed"), m_aimSpeedX);
-    aimLayout->addRow(tr("Vertical aim speed"), m_aimSpeedY);
+    aimLayout->addRow(tr("Horizontal ratio (higher = slower)"), m_aimSpeedX);
+    aimLayout->addRow(tr("Vertical ratio (higher = slower)"), m_aimSpeedY);
     auto *precisionPreset = new QPushButton(tr("Precision preset"), aimBox);
     auto *balancedPreset = new QPushButton(tr("Balanced preset"), aimBox);
     auto *fastPreset = new QPushButton(tr("Fast drag preset"), aimBox);
@@ -96,9 +96,9 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent) : QDialog(parent)
     presetRow->addWidget(balancedPreset);
     presetRow->addWidget(fastPreset);
     aimLayout->addRow(tr("Presets"), presetRow);
-    connect(precisionPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(1.35); m_aimSpeedY->setValue(0.85); });
-    connect(balancedPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(2.2); m_aimSpeedY->setValue(1.15); });
-    connect(fastPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(3.1); m_aimSpeedY->setValue(1.55); });
+    connect(precisionPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(0.0035); m_aimSpeedY->setValue(0.0020); });
+    connect(balancedPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(0.0022); m_aimSpeedY->setValue(0.00115); });
+    connect(fastPreset, &QPushButton::clicked, this, [this]() { m_aimSpeedX->setValue(0.0014); m_aimSpeedY->setValue(0.0010); });
     root->addWidget(aimBox);
 
     auto *tools = new QHBoxLayout;
@@ -231,8 +231,8 @@ QJsonObject KeyMapEditorDialog::buildScript() const
     root.insert("switchKey", "Key_QuoteLeft");
     QJsonObject mouseMove;
     mouseMove.insert("startPos", QJsonObject{{"x", 0.78}, {"y", 0.76}});
-    mouseMove.insert("speedRatioX", m_aimSpeedX ? m_aimSpeedX->value() : 2.2);
-    mouseMove.insert("speedRatioY", m_aimSpeedY ? m_aimSpeedY->value() : 1.15);
+    mouseMove.insert("speedRatioX", m_aimSpeedX ? m_aimSpeedX->value() : 0.0022);
+    mouseMove.insert("speedRatioY", m_aimSpeedY ? m_aimSpeedY->value() : 0.00115);
     root.insert("mouseMoveMap", mouseMove);
 
     QJsonArray nodes;
