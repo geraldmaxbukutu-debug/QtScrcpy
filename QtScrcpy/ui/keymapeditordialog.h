@@ -24,6 +24,7 @@ private slots:
     void addHoldCombo();
     void loadBackground();
     void assignSelectedKey();
+    void deleteSelected();
     void saveAndClose();
 
 private:
